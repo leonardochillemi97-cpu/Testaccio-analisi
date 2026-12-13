@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analisi Mercato Turistico - Testaccio, Roma</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 350px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 400px;
+            }
+        }
+        .nav-active {
+            background-color: #e0f2fe;
+            color: #0284c7;
+            font-weight: 600;
+        }
+        .sidebar {
+            transition: transform 0.3s ease-in-out;
+        }
+        @media (max-width: 1023px) {
+            .sidebar {
+                transform: translateX(-100%);
+            }
+            .sidebar.open {
+                transform: translateX(0);
+            }
+        }
+    </style>
+    <!-- Chosen Palette: Coastal Calm (BG: gray-50, Text: gray-800, Accent: sky-600, Cards: white) -->
+    <!-- Application Structure Plan: L'app è strutturata come un cruscotto interattivo con navigazione laterale (a scomparsa su mobile). Le sezioni sono: 'Cruscotto' (KPI principali e stagionalità mensile ADR + Occupazione filtrabile per tipologia di immobile), 'Analisi di Mercato' (flussi e offerta), 'Analisi Competitiva' (prezzi e occupazione interattivi per tipologia, SWOT), 'Domanda e Trend' (driver e calendario), 'Strategia' (modelli, target, differenziazione) e 'Piano d'Azione'. Questa struttura a schede tematiche è stata scelta per permettere all'investitore di navigare rapidamente tra i diversi livelli di analisi (dal macro al micro) e di interagire con i dati, rendendo l'esplorazione più efficiente e mirata rispetto a un report lineare. -->
+    <!-- Visualization & Content Choices: - KPI (Cruscotto): Goal: Informare. Method: Cards HTML/Tailwind. Interaction: None. Justification: Overview rapido. - Stagionalità ADR & Occupazione (Cruscotto): Goal: Mostrare trend mensile e resa per taglio immobiliare. Method: Combo Line Chart (Chart.js) con doppio asse Y (Occupazione % e ADR €). Interaction: Dropdown ('seasonalityPropertySelector') per selezionare Monolocale, Bilocale, Trilocale, Quadrilocale, Casa con giardino o Media. Justification: Permette di confrontare subito resa mensile e annua per singolo taglio. - Provenienza Turisti (Mercato): Goal: Proporzioni. Method: Doughnut Chart (Chart.js). - Offerta Ricettiva (Mercato): Goal: Confrontare. Method: Bar Chart (Chart.js). - Prezzi & Occupazione (Competitiva): Goal: Confrontare/Analizzare. Method: 2 Bar Charts (Chart.js) con dropdown ('propertyTypeSelector'). - SWOT, Driver, Strategia, Piano d'Azione: Goal: Organizzare/Informare. Method: Liste e card HTML/Tailwind. - Calendario (Domanda): Goal: Informare. Method: Tabella HTML/Tailwind. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+</head>
+<body class="bg-gray-50 text-gray-800 antialiased">
+
+    <div class="lg:hidden bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between sticky top-0 z-40">
+        <div>
+            <span class="text-xs font-semibold uppercase tracking-wider text-sky-600">Dossier Investitori</span>
+            <h1 class="text-base font-bold text-gray-900">Testaccio, Roma</h1>
+        </div>
+        <button onclick="toggleSidebar()" class="px-3 py-1.5 rounded-lg border border-gray-300 bg-gray-50 text-gray-700 text-sm font-medium hover:bg-gray-100">
+            ☰ Menu
+        </button>
+    </div>
+
+    <div id="sidebar-backdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-gray-900/40 z-40 hidden lg:hidden"></div>
+
+    <div class="flex min-h-screen">
+        <aside id="sidebar" class="sidebar fixed lg:static inset-y-0 left-0 z-50 w-72 bg-white border-r border-gray-200 flex flex-col justify-between shrink-0">
+            <div>
+                <div class="p-6 border-b border-gray-200">
+                    <div class="flex items-center justify-between">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-sky-100 text-sky-800">
+                            Analisi 2025 • Proiezioni 2027
+                        </span>
+                        <button onclick="toggleSidebar()" class="lg:hidden text-gray-400 hover:text-gray-600 text-lg font-bold">✕</button>
+                    </div>
+                    <h2 class="text-xl font-bold text-gray-900 mt-3">Testaccio, Roma</h2>
+                    <p class="text-xs text-gray-500 mt-1">Mercato Turistico & Real Estate</p>
+                </div>
+
+                <nav class="p-4 space-y-1.5" id="sidebar-nav">
+                    <button onclick="switchSection('cruscotto')" id="nav-cruscotto" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm text-left text-gray-700 hover:bg-gray-100 transition-colors nav-active">
+                        <span>📊</span>
+                        <span>Cruscotto</span>
+                    </button>
+                    <button onclick="switchSection('mercato')" id="nav-mercato" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm text-left text-gray-700 hover:bg-gray-100 transition-colors">
+                        <span>🌍</span>
+                        <span>Analisi di Mercato</span>
+                    </button>
+                    <button onclick="switchSection('competitiva')" id="nav-competitiva" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm text-left text-gray-700 hover:bg-gray-100 transition-colors">
+                        <span>🏢</span>
+                        <span>Analisi Competitiva</span>
+                    </button>
+                    <button onclick="switchSection('domanda')" id="nav-domanda" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm text-left text-gray-700 hover:bg-gray-100 transition-colors">
+                        <span>📅</span>
+                        <span>Domanda e Trend</span>
+                    </button>
+                    <button onclick="switchSection('strategia')" id="nav-strategia" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm text-left text-gray-700 hover:bg-gray-100 transition-colors">
+                        <span>🧭</span>
+                        <span>Strategia</span>
+                    </button>
+                    <button onclick="switchSection('piano')" id="nav-piano" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm text-left text-gray-700 hover:bg-gray-100 transition-colors">
+                        <span>🚀</span>
+                        <span>Piano d'Azione</span>
+                    </button>
+                </nav>
+            </div>
+
+            <div class="p-4 m-4 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-600 space-y-1.5">
+                <div class="font-semibold text-gray-900">Quadro Normativo</div>
+                <p>Aggiornato a Legge di Bilancio 2026 (cedolare max 2 unità) e PRG Roma luglio 2026.</p>
+            </div>
+        </aside>
+
+        <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full space-y-8">
+
+            <!-- SEZIONE 1: CRUSCOTTO -->
+            <section id="sec-cruscotto" class="space-y-6">
+                <div class="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-sky-600">Panoramica Esecutiva</span>
+                    <h1 class="text-2xl font-bold text-gray-900 mt-1">Cruscotto Investitore: Testaccio 2025–2027</h1>
+                    <p class="text-sm text-gray-600 mt-2 leading-relaxed">
+                        Questa sezione offre una sintesi immediata dei principali indicatori di domanda, tariffazione e valori immobiliari del rione Testaccio. Il mercato romano ha chiuso il 2025 al massimo storico di <strong>22,90 milioni di arrivi</strong> (+3,42%), ma l'andamento mensile degli affitti brevi segue una curva stagionale specifica in cui <strong>maggio</strong> e <strong>ottobre</strong> superano i mesi estivi per redditività.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                    <div class="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
+                        <div class="text-xs font-medium text-gray-500 uppercase">Arrivi Roma 2025</div>
+                        <div class="text-2xl font-bold text-gray-900 mt-1">22,90 Mln</div>
+                        <div class="text-xs text-sky-600 font-medium mt-1">52,92 Mln presenze (+3,29%)</div>
+                    </div>
+                    <div class="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
+                        <div class="text-xs font-medium text-gray-500 uppercase">Tariffa Media (ADR)</div>
+                        <div class="text-2xl font-bold text-gray-900 mt-1">169 € / notte</div>
+                        <div class="text-xs text-gray-500 mt-1">Mediana case intere Testaccio</div>
+                    </div>
+                    <div class="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
+                        <div class="text-xs font-medium text-gray-500 uppercase">Occupazione Attivi</div>
+                        <div class="text-2xl font-bold text-sky-600 mt-1">69% – 76%</div>
+                        <div class="text-xs text-gray-500 mt-1">55%–65% stima prudenziale</div>
+                    </div>
+                    <div class="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
+                        <div class="text-xs font-medium text-gray-500 uppercase">Valori Immobiliari</div>
+                        <div class="text-2xl font-bold text-gray-900 mt-1">6.527 €/mq</div>
+                        <div class="text-xs text-gray-500 mt-1">Canone medio: 24,21 €/mq/mese</div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-4">
+                        <div>
+                            <h2 class="text-lg font-bold text-gray-900">Stagionalità Mensile: ADR (€/notte) e Occupazione (%)</h2>
+                            <p class="text-xs text-gray-500 mt-0.5">Seleziona la tipologia di immobile per confrontare tariffe, occupazione e resa annua stimata a Testaccio.</p>
+                        </div>
+                        <div class="shrink-0">
+                            <label for="seasonalityPropertySelector" class="block text-xs font-semibold uppercase text-gray-500 mb-1">Tipologia di Immobile</label>
+                            <select id="seasonalityPropertySelector" onchange="renderSeasonalityChart()" class="w-full md:w-64 rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-gray-900 focus:border-sky-600 focus:outline-none">
+                                <option value="media">Tutte le tipologie (Media rione)</option>
+                                <option value="monolocale">Monolocale</option>
+                                <option value="bilocale">Bilocale</option>
+                                <option value="trilocale">Trilocale (Consigliato)</option>
+                                <option value="quadrilocale">Quadrilocale</option>
+                                <option value="casa_giardino">Casa con giardino / Terrazza</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="seasonality-summary-strip" class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4 p-3.5 rounded-lg bg-sky-50 border border-sky-100 text-xs">
+                    </div>
+
+                    <div class="chart-container">
+                        <canvas id="seasonalityChart"></canvas>
+                    </div>
+                    <div class="mt-4 pt-4 border-t border-gray-100 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-gray-600">
+                        <div><strong class="text-gray-900">Alta Stagione (Mag-Giu, Set-Ott):</strong> Ottobre e Maggio registrano i picchi massimi di ADR e occupazione grazie al clima ideale e al turismo internazionale (USA/UK).</div>
+                        <div><strong class="text-gray-900">Spalla Estiva (Lug-Ago):</strong> Nonostante gli arrivi record a luglio (4,93M notti a Roma), il caldo urbano frena agosto, salvo grandi concerti al Circo Massimo.</div>
+                        <div><strong class="text-gray-900">Bassa Stagione (Nov-Feb):</strong> Gennaio scende ai minimi di occupazione e ADR, richiedendo tariffe flessibili e soggiorni transitori.</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SEZIONE 2: ANALISI DI MERCATO -->
+            <section id="sec-mercato" class="hidden space-y-6">
+                <div class="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-sky-600">Flussi & Struttura Ricettiva</span>
+                    <h1 class="text-2xl font-bold text-gray-900 mt-1">Analisi di Mercato: Provenienza e Offerta Ricettiva</h1>
+                    <p class="text-sm text-gray-600 mt-2 leading-relaxed">
+                        In questa sezione esaminiamo la composizione della domanda turistica registrata nel 2025 (EBTL / Roma Capitale) e la conformazione dell'offerta ricettiva interna a Testaccio. Il rione presenta una vocazione fortemente <strong>internazionale (52,4% degli arrivi complessivi, oltre il 75% su Airbnb)</strong> e un'offerta quasi totalmente <strong>extra-alberghiera</strong>.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                        <h2 class="text-lg font-bold text-gray-900">Provenienza dei Turisti (2025)</h2>
+                        <p class="text-xs text-gray-500 mb-4">Ripartizione arrivi Roma (Italia vs Estero) con focus sui primi mercati internazionali.</p>
+                        <div class="chart-container">
+                            <canvas id="originChart"></canvas>
+                        </div>
+                        <div class="mt-4 text-xs text-gray-600 space-y-1">
+                            <p><strong class="text-gray-900">Dominio USA:</strong> Gli Stati Uniti generano 2,33 milioni di arrivi (9,25M presenze) e rappresentano il <strong>63,6%</strong> degli ospiti internazionali su Airbnb a Roma.</p>
+                            <p><strong class="text-gray-900">Principali mercati europei:</strong> Regno Unito (0,65M arrivi), Spagna (0,63M), Francia (0,58M) e Germania (0,52M), con permanenza media STR di 3,9–5,0 notti.</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                        <h2 class="text-lg font-bold text-gray-900">Offerta Ricettiva a Testaccio (Raggio 1 km)</h2>
+                        <p class="text-xs text-gray-500 mb-4">Distribuzione stimata tra case vacanza/appartamenti, B&B/affittacamere e strutture alberghiere.</p>
+                        <div class="chart-container">
+                            <canvas id="supplyChart"></canvas>
+                        </div>
+                        <div class="mt-4 text-xs text-gray-600 space-y-1">
+                            <p><strong class="text-gray-900">Extra-alberghiero dominante:</strong> 676 annunci di case intere attive su Airbnb (AirROI), affiancati da B&B e affittacamere storici (<em>A Casa a Testaccio, Testaccio XIX XXV</em>).</p>
+                            <p><strong class="text-gray-900">Comparto alberghiero:</strong> Presenza marginale interna al rione (es. <em>Bob W Rome Testaccio</em>, aparthotel digitalizzato); totale assenza di resort e campeggi.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SEZIONE 3: ANALISI COMPETITIVA -->
+            <section id="sec-competitiva" class="hidden space-y-6">
+                <div class="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                        <div>
+                            <span class="text-xs font-semibold uppercase tracking-wider text-sky-600">Benchmark & Posizionamento</span>
+                            <h1 class="text-2xl font-bold text-gray-900 mt-1">Analisi Competitiva per Tipologia di Immobile</h1>
+                            <p class="text-sm text-gray-600 mt-1">
+                                Utilizza il selettore per confrontare tariffa media per notte (ADR), occupazione stimata e incasso annuo delle singole tipologie presenti a Testaccio.
+                            </p>
+                        </div>
+                        <div class="shrink-0">
+                            <label for="propertyTypeSelector" class="block text-xs font-semibold uppercase text-gray-500 mb-1">Filtra Tipologia Immobile</label>
+                            <select id="propertyTypeSelector" onchange="updateCompetitiveCharts()" class="w-full md:w-64 rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-gray-900 focus:border-sky-600 focus:outline-none">
+                                <option value="all">Tutte le tipologie (Confronto)</option>
+                                <option value="monolocale">Monolocale / Affittacamere</option>
+                                <option value="bilocale">Bilocale (1 Camera)</option>
+                                <option value="trilocale">Trilocale (2 Camere) — Consigliato</option>
+                                <option value="quadrilocale">Quadrilocale (3 Camere)</option>
+                                <option value="casa_giardino">Casa con giardino / Terrazza</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                        <h2 class="text-lg font-bold text-gray-900">Prezzo Medio per Notte (ADR €)</h2>
+                        <p class="text-xs text-gray-500 mb-4">Confronto tra bassa stagione, alta stagione e benchmark medio annuo.</p>
+                        <div class="chart-container">
+                            <canvas id="adrChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                        <h2 class="text-lg font-bold text-gray-900">Tasso di Occupazione Medio Stimato (%)</h2>
+                        <p class="text-xs text-gray-500 mb-4">Confronto tra annunci attivi gestiti professionalmente e stima prudenziale di mercato.</p>
+                        <div class="chart-container">
+                            <canvas id="occupancyChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="property-detail-box" class="bg-sky-50 border border-sky-200 rounded-xl p-5 text-sm text-gray-800"></div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                        <h3 class="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                            <span class="text-sky-600">▲</span> Punti di Forza dei Competitor
+                        </h3>
+                        <ul class="space-y-2.5 text-sm text-gray-600">
+                            <li><strong class="text-gray-900">Standard qualitativo elevato:</strong> Il 50% degli host a Testaccio detiene lo status Superhost (vs 41% media Roma) e il 38% ha ≥20 recensioni.</li>
+                            <li><strong class="text-gray-900">Identity locale forte:</strong> Ottima valorizzazione dell'esperienza gastronomica (Mercato di Testaccio e trattorie storiche) negli annunci.</li>
+                            <li><strong class="text-gray-900">Operator professionali:</strong> Il 62,5% degli annunci romani fa capo a multi-host strutturati e nuovi format digitali (es. Bob W).</li>
+                        </ul>
+                    </div>
+
+                    <div class="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                        <h3 class="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                            <span class="text-amber-600">▼</span> Punti di Debolezza & Criticità
+                        </h3>
+                        <ul class="space-y-2.5 text-sm text-gray-600">
+                            <li><strong class="text-gray-900">Edifici storici senza ascensore:</strong> Frequente lamentela nelle recensioni per appartamenti al 2°–4° piano in stabili d'epoca.</li>
+                            <li><strong class="text-gray-900">Inquinamento acustico notturno:</strong> Rumore nel weekend nei pressi di Monte Testaccio e dei locali notturni per infissi datati.</li>
+                            <li><strong class="text-gray-900">Ritardo tecnologico e dotazioni:</strong> Solo il 23% dei PM italiani usa risposte automatizzate; molti host amatoriali non usano dynamic pricing.</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SEZIONE 4: DOMANDA E TREND -->
+            <section id="sec-domanda" class="hidden space-y-6">
+                <div class="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-sky-600">Comportamenti, Canali & Revenue</span>
+                    <h1 class="text-2xl font-bold text-gray-900 mt-1">Domanda, Trend Emergenti e Calendario Opportunità 2027</h1>
+                    <p class="text-sm text-gray-600 mt-2 leading-relaxed">
+                        Testaccio attrae un turismo motivato da <strong>enogastronomia autentica, cultura e grandi eventi</strong> al vicino Circo Massimo e allo Stadio Olimpico. Questa sezione analizza i driver di prenotazione, l'impatto delle nuove commissioni OTA (ottobre 2026) e le date esatte del <strong>2027</strong> su cui applicare rialzi tariffari.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
+                        <div class="text-xs font-semibold uppercase text-sky-600 mb-1">Motivazioni Principali</div>
+                        <h3 class="font-bold text-gray-900 text-base">Enogastronomia & Cultura</h3>
+                        <p class="text-xs text-gray-600 mt-2 leading-relaxed">
+                            Il Mercato di Testaccio, il Mattatoio/MACRO, la Piramide Cestia e la cucina romana tradizionale sono i primi magneti. Forte sinergia con concerti al Circo Massimo (10–15 min a piedi) ed eventi sportivi all'Olimpico (Metro B).
+                        </p>
+                    </div>
+                    <div class="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
+                        <div class="text-xs font-semibold uppercase text-sky-600 mb-1">Canali di Prenotazione</div>
+                        <h3 class="font-bold text-gray-900 text-base">Airbnb & Booking.com</h3>
+                        <p class="text-xs text-gray-600 mt-2 leading-relaxed">
+                            Airbnb domina sul mercato USA (63,6% ospiti esteri); da ottobre 2026 applica la <strong>fee host-only del 15,5%</strong> (+IVA per privati = 18,91%). Booking.com (~18,3%–19,8% con IVA) traina l'Europa e il last-minute.
+                        </p>
+                    </div>
+                    <div class="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
+                        <div class="text-xs font-semibold uppercase text-sky-600 mb-1">Trend Emergenti</div>
+                        <h3 class="font-bold text-gray-900 text-base">Esperienziale & Mid-Term</h3>
+                        <p class="text-xs text-gray-600 mt-2 leading-relaxed">
+                            Crescita dei soggiorni transitori (38,7% a Roma nel 2026) legati a smart working e Università Roma Tre, affiancati dalla domanda di esperienze culinarie e tour privati del quartiere.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                    <div class="mb-4">
+                        <h2 class="text-lg font-bold text-gray-900">Calendario Date Opportunità per Pricing Dinamico (Anno 2027)</h2>
+                        <p class="text-xs text-gray-500 mt-0.5">Eventi confermati o ricorrenti ad alto impatto su Testaccio (Circo Massimo, Ostiense/Eataly e Stadio Olimpico).</p>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm border-collapse">
+                            <thead>
+                                <tr class="border-b border-gray-200 bg-gray-50 text-xs font-semibold uppercase text-gray-600">
+                                    <th class="py-3 px-4">Date 2027</th>
+                                    <th class="py-3 px-4">Evento</th>
+                                    <th class="py-3 px-4">Location & Collegamento</th>
+                                    <th class="py-3 px-4">Strategia Revenue Consigliata</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-200 text-gray-700 text-xs sm:text-sm">
+                                <tr>
+                                    <td class="py-3 px-4 font-semibold text-gray-900 whitespace-nowrap">31 Dic 2026 – 1 Gen 2027</td>
+                                    <td class="py-3 px-4 font-medium">Concerto di Capodanno 2027</td>
+                                    <td class="py-3 px-4">Circo Massimo (10 min a piedi)</td>
+                                    <td class="py-3 px-4 text-sky-700 font-medium">+60% / +90% ADR • Min stay 3–4 notti</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-3 px-4 font-semibold text-gray-900 whitespace-nowrap">9 Gen, 27 Gen, 18 Apr, 2 Mag, 19 Mag</td>
+                                    <td class="py-3 px-4 font-medium">AS Roma Big Match, UCL & Finale Coppa Italia</td>
+                                    <td class="py-3 px-4">Stadio Olimpico (Metro B Piramide)</td>
+                                    <td class="py-3 px-4 text-sky-700 font-medium">+25% / +40% ADR • Domanda weekend</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-3 px-4 font-semibold text-gray-900 whitespace-nowrap">13 Feb, 6 Mar, 13 Mar 2027</td>
+                                    <td class="py-3 px-4 font-medium">Torneo Sei Nazioni Rugby (vs IRL, FRA, WAL)</td>
+                                    <td class="py-3 px-4">Stadio Olimpico</td>
+                                    <td class="py-3 px-4 text-sky-700 font-medium">+40% / +55% ADR • Pubblico UK/FR/IE</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-3 px-4 font-semibold text-gray-900 whitespace-nowrap">28 Feb & 14 Mar 2027</td>
+                                    <td class="py-3 px-4 font-medium">RomaOstia Half Marathon & Run Rome Marathon</td>
+                                    <td class="py-3 px-4">Partenza Ostiense/EUR & Fori Imperiali</td>
+                                    <td class="py-3 px-4 text-sky-700 font-medium">+30% ADR • Ideale per atleti e gruppi</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-3 px-4 font-semibold text-gray-900 whitespace-nowrap">27 Apr – 16 Mag 2027</td>
+                                    <td class="py-3 px-4 font-medium">Internazionali BNL d'Italia (#IBI27)</td>
+                                    <td class="py-3 px-4">Foro Italico</td>
+                                    <td class="py-3 px-4 text-sky-700 font-medium">+25% / +35% ADR • 3 settimane alta domanda</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-3 px-4 font-semibold text-gray-900 whitespace-nowrap">6–25 Giu 2027 (10 date)</td>
+                                    <td class="py-3 px-4 font-medium">Vasco Rossi Live (10 Concerti)</td>
+                                    <td class="py-3 px-4">Stadio Olimpico</td>
+                                    <td class="py-3 px-4 text-sky-700 font-medium">+35% / +50% ADR • Flusso continuo giugno</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-3 px-4 font-semibold text-gray-900 whitespace-nowrap">3 Lug & 26, 29, 30 Lug 2027</td>
+                                    <td class="py-3 px-4 font-medium">Laura Pausini (3 Lug) & Oasis (26-30 Lug)</td>
+                                    <td class="py-3 px-4">Stadio Olimpico</td>
+                                    <td class="py-3 px-4 text-sky-700 font-medium">+45% / +65% ADR • Forte richiamo UK</td>
+                                </tr>
+                                <tr class="bg-sky-50/70">
+                                    <td class="py-3 px-4 font-semibold text-sky-900 whitespace-nowrap">6 – 8 Agosto 2027</td>
+                                    <td class="py-3 px-4 font-bold text-sky-900">Harry Styles (+ LCD Soundsystem)</td>
+                                    <td class="py-3 px-4">Circo Massimo (Prossimità pedonale)</td>
+                                    <td class="py-3 px-4 text-sky-800 font-bold">+50% / +100% ADR • Trasforma agosto in picco</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-3 px-4 font-semibold text-gray-900 whitespace-nowrap">Ott 2027 (in def.) & 31 Dic</td>
+                                    <td class="py-3 px-4 font-medium">Wizz Air Rome Half Marathon & We Run Rome</td>
+                                    <td class="py-3 px-4">Circo Massimo / Expo Eataly Ostiense</td>
+                                    <td class="py-3 px-4 text-sky-700 font-medium">+40% / +70% ADR • Expo adiacente al rione</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SEZIONE 5: STRATEGIA -->
+            <section id="sec-strategia" class="hidden space-y-6">
+                <div class="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-sky-600">Allocazione Capitale & Posizionamento</span>
+                    <h1 class="text-2xl font-bold text-gray-900 mt-1">Analisi Strategica per l'Investitore Immobiliare</h1>
+                    <p class="text-sm text-gray-600 mt-2 leading-relaxed">
+                        Con prezzi di acquisto medi di <strong>6.527 €/mq</strong> e affitti residenziali a <strong>24,21 €/mq/mese</strong>, entrare a Testaccio richiede una scelta rigorosa del modello di business, del taglio immobiliare e del target da presidiare.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="bg-white rounded-xl border-2 border-sky-600 p-6 shadow-sm">
+                        <span class="inline-block px-2.5 py-0.5 text-xs font-semibold rounded-full bg-sky-100 text-sky-800 mb-3">1ª Scelta • Scalabile</span>
+                        <h3 class="text-lg font-bold text-gray-900">Property Management</h3>
+                        <p class="text-sm text-gray-600 mt-2 leading-relaxed">
+                            Gestione conto terzi (fee <strong>20%–22%</strong>). È la strategia migliore per avviare l'operatività: capitale minimo (~2.000–5.000 €), zero rischio sfitto e forte domanda da proprietari colpiti dalla riduzione della cedolare secca a max 2 immobili (Legge Bilancio 2026) e dalla fee Airbnb al 15,5%.
+                        </p>
+                        <div class="mt-4 pt-3 border-t border-gray-100 text-xs text-gray-700">
+                            <strong>Ricavo lordo PM/unità:</strong> ~8.650 – 10.620 €/anno (5 unità = ~45.000–53.000 €/anno).
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                        <span class="inline-block px-2.5 py-0.5 text-xs font-semibold rounded-full bg-gray-100 text-gray-700 mb-3">2ª Scelta • Selettiva</span>
+                        <h3 class="text-lg font-bold text-gray-900">Affitto e Subaffitto</h3>
+                        <p class="text-sm text-gray-600 mt-2 leading-relaxed">
+                            Sostenibile <strong>esclusivamente su trilocali/quadrilocali</strong> con canone negoziato sotto i <strong>20 €/mq/mese</strong>. Sui bilocali, l'affitto medio di rione (1.461 €/mese) erode il margine lordo a ~6.300 €/anno ante tasse e imprevisti.
+                        </p>
+                        <div class="mt-4 pt-3 border-t border-gray-100 text-xs text-gray-700">
+                            <strong>Margine lordo trilocale (canone ≤1.650 €):</strong> ~14.800 €/anno ante tasse.
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                        <span class="inline-block px-2.5 py-0.5 text-xs font-semibold rounded-full bg-gray-100 text-gray-700 mb-3">3ª Scelta • Patrimoniale</span>
+                        <h3 class="text-lg font-bold text-gray-900">Acquisto e Messa a Reddito</h3>
+                        <p class="text-sm text-gray-600 mt-2 leading-relaxed">
+                            Rendimento netto pre-IMU intorno al <strong>4,1%–4,9%</strong> (1ª unità in cedolare al 21%, investimento ~460.000–550.000 € per un trilocale). Richiede due diligence rigorosa contro immobili da frazionamento o cambio d'uso vietati dal PRG luglio 2026 nella Città Storica.
+                        </p>
+                        <div class="mt-4 pt-3 border-t border-gray-100 text-xs text-gray-700">
+                            <strong>Netto pre-IMU (trilocale):</strong> ~22.785 €/anno + rivalutazione asset.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-white rounded-xl border border-gray-200 p-6 shadow-sm space-y-4">
+                        <h3 class="text-base font-bold text-gray-900">Target Profittevoli & Tagli Immobiliari</h3>
+                        <div class="text-sm text-gray-600 space-y-2.5">
+                            <p><strong class="text-gray-900">Immobili ideali:</strong> <strong>Trilocali (70–85 mq, 2 camere, 1–2 bagni)</strong> con ascensore o piano basso. Offrono il miglior rapporto tra costo di acquisizione/affitto e ADR (213 € benchmark), ospitando 4–6 persone.</p>
+                            <p><strong class="text-gray-900">Target 1 — "Foodie & Culture" Esteri (USA/UK/FR/DE):</strong> Coppie e piccoli gruppi 30–55 anni con alta capacità di spesa, soggiorni 4–6 notti, attratti dall'autenticità gastronomica del rione.</p>
+                            <p><strong class="text-gray-900">Target 2 — Smart Worker & Bleisure (Nov–Feb):</strong> Consulenti e visiting professor Roma Tre/Ostiense per soggiorni transitori di 14–30 notti in bassa stagione.</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-xl border border-gray-200 p-6 shadow-sm space-y-4">
+                        <h3 class="text-base font-bold text-gray-900">Punti Differenzianti & Canali Acquisizione</h3>
+                        <div class="text-sm text-gray-600 space-y-2.5">
+                            <p><strong class="text-gray-900">Differenziazione fisica:</strong> Insonorizzazione certificata (infissi doppi/tripli vetro), climatizzazione silenziosa, materassi hotel-grade e postazione smart working con fibra FTTH.</p>
+                            <p><strong class="text-gray-900">Differenziazione operativa:</strong> Risposta automatizzata entro 15 min per raggiungere rating <strong>≥4,9★</strong> (+8–9% ricavi) e welcome kit gastronomico con convenzioni al Mercato di Testaccio.</p>
+                            <p><strong class="text-gray-900">Canali acquisizione:</strong> Mix multi-OTA (Airbnb con ricarico +15%–19% sulla base netta per assorbire la fee host, Booking.com, Vrbo) + funnel WhatsApp diretto per repeat guest.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SEZIONE 6: PIANO D'AZIONE -->
+            <section id="sec-piano" class="hidden space-y-6">
+                <div class="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-sky-600">Roadmap Operativa</span>
+                    <h1 class="text-2xl font-bold text-gray-900 mt-1">Piano d'Azione Pratico: 5 Mosse Chiave</h1>
+                    <p class="text-sm text-gray-600 mt-2 leading-relaxed">
+                        Sequenza operativa consigliata per entrare nel mercato di Testaccio minimizzando i rischi normativi (PRG 2026, soglia cedolare secca) e massimizzando la redditività fin dal primo anno di gestione.
+                    </p>
+                </div>
+
+                <div class="space-y-4">
+                    <div class="bg-white rounded-xl border border-gray-200 p-6 shadow-sm flex flex-col sm:flex-row gap-4">
+                        <div class="w-10 h-10 rounded-lg bg-sky-600 text-white font-bold flex items-center justify-center shrink-0">1</div>
+                        <div>
+                            <h3 class="text-base font-bold text-gray-900">Impostare il veicolo legale-fiscale e la due diligence urbanistica</h3>
+                            <p class="text-sm text-gray-600 mt-1.5 leading-relaxed">
+                                Aprire una posizione imprenditoriale (Partita IVA e SCIA) se l'obiettivo supera i due immobili locati in cedolare secca (Legge di Bilancio 2026). Prima di acquistare o firmare contratti di sublocazione nella Città Storica, far verificare da un tecnico l'assenza di frazionamenti, accorpamenti o cambi d'uso recenti soggetti ai divieti del Piano Regolatore di Roma (luglio 2026). Completare CIA/SCIA, CIR, CIN, Alloggiati Web, Ross1000, GECOS e dotazioni antincendio.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-xl border border-gray-200 p-6 shadow-sm flex flex-col sm:flex-row gap-4">
+                        <div class="w-10 h-10 rounded-lg bg-sky-600 text-white font-bold flex items-center justify-center shrink-0">2</div>
+                        <div>
+                            <h3 class="text-base font-bold text-gray-900">Avviare lo scouting con priorità al Property Management sui trilocali</h3>
+                            <p class="text-sm text-gray-600 mt-1.5 leading-relaxed">
+                                Contattare proprietari di trilocali e bilocali ampi sfitti o gestori amatoriali tra Via Marmorata, Piazza Testaccio, Via Galvani e Lungotevere proponendo un mandato al 20%–22% supportato da proiezioni nette. Valutare il subaffitto solo in presenza di canone inferiore a 20 €/mq/mese, ascensore (o piano basso comodo) e clausola espressa di sublocazione turistica e transitoria.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-xl border border-gray-200 p-6 shadow-sm flex flex-col sm:flex-row gap-4">
+                        <div class="w-10 h-10 rounded-lg bg-sky-600 text-white font-bold flex items-center justify-center shrink-0">3</div>
+                        <div>
+                            <h3 class="text-base font-bold text-gray-900">Progettare l'allestimento per raggiungere valutazioni ≥ 4,9 stelle</h3>
+                            <p class="text-sm text-gray-600 mt-1.5 leading-relaxed">
+                                Concentrare il budget di home staging su doppi vetri fonoisolanti, aria condizionata silenziosa, materassi hotel-grade, postazione smart working con fibra FTTH e servizio fotografico editoriale incentrato sull'identità gastronomica del rione. Ottenere ≥4,9 stelle genera un premio di visibilità e fatturato stimato del +8–9%.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-xl border border-gray-200 p-6 shadow-sm flex flex-col sm:flex-row gap-4">
+                        <div class="w-10 h-10 rounded-lg bg-sky-600 text-white font-bold flex items-center justify-center shrink-0">4</div>
+                        <div>
+                            <h3 class="text-base font-bold text-gray-900">Attivare un Channel Manager con markup e bloccare le tariffe eventi 2027</h3>
+                            <p class="text-sm text-gray-600 mt-1.5 leading-relaxed">
+                                Collegare Airbnb, Booking.com e Vrbo impostando regole di ricarico specifiche su Airbnb (+15%–19% per preservare il netto dopo la commissione unica del 15,5% + IVA) e pre-caricare subito aumenti tariffari (+30%–80%) con minimum stay di 3–4 notti sulle date chiave 2027: Sei Nazioni (feb–mar), Internazionali di Tennis (apr–mag), concerti Olimpico (giu–lug) e Harry Styles al Circo Massimo (6–8 agosto 2027).
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-xl border border-gray-200 p-6 shadow-sm flex flex-col sm:flex-row gap-4">
+                        <div class="w-10 h-10 rounded-lg bg-sky-600 text-white font-bold flex items-center justify-center shrink-0">5</div>
+                        <div>
+                            <h3 class="text-base font-bold text-gray-900">Stabilizzare i mesi invernali con strategia ibrida "Mid-Term + Local Experience"</h3>
+                            <p class="text-sm text-gray-600 mt-1.5 leading-relaxed">
+                                Tra novembre e febbraio ridurre il soggiorno minimo a 2 notti nei weekend e attivare pacchetti mensili o bisettimanali scontati per smart worker, consulenti e docenti/studenti internazionali di Roma Tre, affiancando convenzioni con banchi del Mercato di Testaccio e un flusso WhatsApp post-soggiorno per convertire gli ospiti in prenotazioni dirette a commissione zero.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script>
+        let seasonalityChart = null;
+        let originChart = null;
+        let supplyChart = null;
+        let adrChart = null;
+        let occupancyChart = null;
+
+        const monthlySeasonalityByType = {
+            media: {
+                label: 'Media Rione (Tutte le tipologie)',
+                adr: [130, 142, 162, 178, 195, 186, 174, 152, 190, 202, 155, 164],
+                occ: [46, 54, 66, 72, 76, 72, 68, 56, 73, 75, 56, 60],
+                avgAdr: '169 €/notte',
+                avgOcc: '64,5%',
+                annualRev: '~39.800 €/anno',
+                note: 'Mediana Testaccio: picchi di rendimento a maggio (195 € / 76%) e ottobre (202 € / 75%).'
+            },
+            monolocale: {
+                label: 'Monolocale / Studio (30–40 mq)',
+                adr: [92, 102, 118, 132, 145, 138, 128, 110, 140, 150, 112, 120],
+                occ: [48, 56, 68, 74, 78, 74, 69, 58, 75, 77, 58, 62],
+                avgAdr: '124 €/notte',
+                avgOcc: '66,4%',
+                annualRev: '~30.050 €/anno',
+                note: 'Alta occupazione su coppie e solo traveler, ma ADR contenuto e incidenza fissa delle pulizie elevata.'
+            },
+            bilocale: {
+                label: 'Bilocale (1 Camera, 50–60 mq)',
+                adr: [115, 126, 145, 160, 175, 166, 155, 135, 170, 182, 138, 148],
+                occ: [49, 58, 70, 75, 79, 75, 71, 59, 76, 78, 59, 64],
+                avgAdr: '151 €/notte',
+                avgOcc: '67,8%',
+                annualRev: '~37.400 €/anno',
+                note: 'Taglio più liquido e richiesto: ottimo per gestione PM o acquisto, margine stretto in subaffitto.'
+            },
+            trilocale: {
+                label: 'Trilocale (2 Camere, 70–85 mq)',
+                adr: [158, 172, 198, 222, 245, 232, 215, 186, 238, 255, 190, 205],
+                occ: [47, 56, 68, 74, 77, 73, 69, 57, 74, 76, 57, 61],
+                avgAdr: '210 €/notte',
+                avgOcc: '65,8%',
+                annualRev: '~50.450 €/anno',
+                note: 'Scelta ottimale per l’investitore: +13.050 €/anno rispetto al bilocale a fronte di un canone di locazione poco superiore.'
+            },
+            quadrilocale: {
+                label: 'Quadrilocale (3 Camere, >95 mq)',
+                adr: [235, 258, 298, 335, 370, 350, 325, 280, 360, 385, 285, 310],
+                occ: [43, 52, 64, 70, 74, 70, 66, 54, 71, 73, 53, 58],
+                avgAdr: '316 €/notte',
+                avgOcc: '62,3%',
+                annualRev: '~71.850 €/anno',
+                note: 'Altissima resa per gruppi e famiglie internazionali (USA/UK); richiede gestione professionale delle recensioni.'
+            },
+            casa_giardino: {
+                label: 'Casa con giardino / Terrazza abitabile',
+                adr: [175, 195, 235, 275, 310, 295, 270, 225, 295, 315, 215, 235],
+                occ: [44, 53, 66, 73, 78, 75, 70, 58, 75, 77, 54, 58],
+                avgAdr: '253 €/notte',
+                avgOcc: '65,1%',
+                annualRev: '~60.100 €/anno',
+                note: 'Asset raro a Testaccio (corti interne o attici): spunta un premio ADR del +20%/+25% tra aprile e ottobre.'
+            }
+        };
+
+        const propertyMetrics = {
+            monolocale: {
+                label: 'Monolocale / Affittacamere',
+                adrLow: 102,
+                adrHigh: 145,
+                adrAvg: 124,
+                occPro: 70,
+                occPrud: 60,
+                desc: '<strong>Monolocale / Affittacamere (30–40 mq):</strong> ADR medio 124 €/notte (~30.050 €/anno). Alta occupazione su coppie, ma incidenza maggiore dei costi operativi di turnover e pulizie rispetto ai tagli più ampi.'
+            },
+            bilocale: {
+                label: 'Bilocale (1 Camera)',
+                adrLow: 125,
+                adrHigh: 182,
+                adrAvg: 151,
+                occPro: 72,
+                occPrud: 61,
+                desc: '<strong>Bilocale (1 Camera, 50–60 mq):</strong> ADR medio 151 €/notte (~37.400 €/anno). Molto liquido sul mercato, ma poco adatto al subaffitto a canoni di rione (~1.460 €/mese) perché lascia margini netti ridotti.'
+            },
+            trilocale: {
+                label: 'Trilocale (2 Camere)',
+                adrLow: 170,
+                adrHigh: 255,
+                adrAvg: 210,
+                occPro: 72,
+                occPrud: 62,
+                desc: '<strong>Trilocale (2 Camere, 70–85 mq) — Taglio Consigliato:</strong> ADR medio 210 €/notte (~50.450 €/anno, punte fino a 280 €). Offre il miglior rapporto costo/rendimento (+35% di fatturato rispetto al bilocale) ed è sostenibile anche in subaffitto sotto i 20 €/mq.'
+            },
+            quadrilocale: {
+                label: 'Quadrilocale (3 Camere)',
+                adrLow: 255,
+                adrHigh: 385,
+                adrAvg: 316,
+                occPro: 70,
+                occPrud: 58,
+                desc: '<strong>Quadrilocale (3 Camere, >95 mq):</strong> ADR medio 316 €/notte (~71.850 €/anno; fascia alta fino a 450 €). Ideale per famiglie numerose e gruppi eventi/sportivi, con massima resa assoluta.'
+            },
+            casa_giardino: {
+                label: 'Casa con giardino / Terrazza',
+                adrLow: 195,
+                adrHigh: 315,
+                adrAvg: 253,
+                occPro: 72,
+                occPrud: 60,
+                desc: '<strong>Casa con giardino / Terrazza abitabile:</strong> ADR medio 253 €/notte (~60.100 €/anno). Tipologia scarsa nel rione (piani terra con corte interna o attici), molto apprezzata dal mercato USA/Nord Europa da aprile a ottobre.'
+            }
+        };
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const backdrop = document.getElementById('sidebar-backdrop');
+            sidebar.classList.toggle('open');
+            backdrop.classList.toggle('hidden');
+        }
+
+        function switchSection(secId) {
+            const sections = ['cruscotto', 'mercato', 'competitiva', 'domanda', 'strategia', 'piano'];
+            sections.forEach(s => {
+                document.getElementById('sec-' + s).classList.add('hidden');
+                document.getElementById('nav-' + s).classList.remove('nav-active');
+            });
+            document.getElementById('sec-' + secId).classList.remove('hidden');
+            document.getElementById('nav-' + secId).classList.add('nav-active');
+
+            if (window.innerWidth < 1024) {
+                const sidebar = document.getElementById('sidebar');
+                if (sidebar.classList.contains('open')) {
+                    toggleSidebar();
+                }
+            }
+
+            if (secId === 'cruscotto') renderSeasonalityChart();
+            if (secId === 'mercato') {
+                renderOriginChart();
+                renderSupplyChart();
+            }
+            if (secId === 'competitiva') updateCompetitiveCharts();
+        }
+
+        function renderSeasonalityChart() {
+            const selectedType = document.getElementById('seasonalityPropertySelector').value;
+            const dataset = monthlySeasonalityByType[selectedType];
+
+            const summaryStrip = document.getElementById('seasonality-summary-strip');
+            summaryStrip.innerHTML = `
+                <div>
+                    <span class="text-gray-500 block">ADR Medio Annuo</span>
+                    <strong class="text-sm text-gray-900">${dataset.avgAdr}</strong>
+                </div>
+                <div>
+                    <span class="text-gray-500 block">Occupazione Media Annua</span>
+                    <strong class="text-sm text-sky-700">${dataset.avgOcc}</strong>
+                </div>
+                <div>
+                    <span class="text-gray-500 block">Ricavo Lordo Annuo Stimato</span>
+                    <strong class="text-sm text-gray-900">${dataset.annualRev}</strong>
+                </div>
+                <div class="sm:col-span-3 pt-2 border-t border-sky-200/70 text-gray-700">
+                    ${dataset.note}
+                </div>
+            `;
+
+            const ctx = document.getElementById('seasonalityChart').getContext('2d');
+            if (seasonalityChart) seasonalityChart.destroy();
+
+            seasonalityChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'],
+                    datasets: [
+                        {
+                            label: 'ADR Medio (€ / notte)',
+                            data: dataset.adr,
+                            borderColor: '#0284c7',
+                            backgroundColor: 'rgba(2, 132, 199, 0.12)',
+                            fill: true,
+                            tension: 0.35,
+                            borderWidth: 2.5,
+                            yAxisID: 'y'
+                        },
+                        {
+                            label: 'Occupazione Stimata (%)',
+                            data: dataset.occ,
+                            borderColor: '#4b5563',
+                            backgroundColor: '#4b5563',
+                            borderDash: [5, 5],
+                            tension: 0.35,
+                            borderWidth: 2,
+                            yAxisID: 'y1'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 12 } } }
+                    },
+                    scales: {
+                        y: {
+                            type: 'linear',
+                            position: 'left',
+                            min: 60,
+                            max: 420,
+                            title: { display: true, text: 'ADR (€ / notte)', font: { size: 11 } }
+                        },
+                        y1: {
+                            type: 'linear',
+                            position: 'right',
+                            min: 20,
+                            max: 95,
+                            grid: { drawOnChartArea: false },
+                            title: { display: true, text: 'Occupazione (%)', font: { size: 11 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderOriginChart() {
+            const ctx = document.getElementById('originChart').getContext('2d');
+            if (originChart) originChart.destroy();
+
+            originChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: [
+                        'Italia (47,6%)',
+                        'Stati Uniti (10,2% tot / 63,6% Airbnb)',
+                        'Regno Unito, Spagna, Francia, Germania',
+                        'Altri Mercati Esteri (Cina, Brasile, ecc.)'
+                    ],
+                    datasets: [{
+                        data: [47.6, 10.2, 10.4, 31.8],
+                        backgroundColor: ['#9ca3af', '#0284c7', '#38bdf8', '#bae6fd'],
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+                    }
+                }
+            });
+        }
+
+        function renderSupplyChart() {
+            const ctx = document.getElementById('supplyChart').getContext('2d');
+            if (supplyChart) supplyChart.destroy();
+
+            supplyChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Case Vacanza / Appartamenti', 'B&B / Affittacamere', 'Hotel / Aparthotel', 'Resort / Campeggi'],
+                    datasets: [{
+                        label: 'Quota Offerta Ricettiva (%)',
+                        data: [86, 11, 3, 0],
+                        backgroundColor: ['#0284c7', '#38bdf8', '#9ca3af', '#e5e7eb'],
+                        borderRadius: 6,
+                        barPercentage: 0.55
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            title: { display: true, text: 'Quota di Mercato (%)', font: { size: 11 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateCompetitiveCharts() {
+            const selected = document.getElementById('propertyTypeSelector').value;
+            const detailBox = document.getElementById('property-detail-box');
+
+            const adrCtx = document.getElementById('adrChart').getContext('2d');
+            const occCtx = document.getElementById('occupancyChart').getContext('2d');
+
+            if (adrChart) adrChart.destroy();
+            if (occupancyChart) occupancyChart.destroy();
+
+            if (selected === 'all') {
+                detailBox.innerHTML = '<strong>Vista Comparativa Completa:</strong> Il <strong>Trilocale (2 camere)</strong> rappresenta il punto di equilibrio ottimale a Testaccio con un ADR medio di 210 €/notte e ~50.450 € di ricavo lordo annuo stimato, seguito da <strong>Casa con giardino/terrazza</strong> (253 €/notte) e <strong>Quadrilocale</strong> (316 €/notte).';
+
+                adrChart = new Chart(adrCtx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Monolocale', 'Bilocale', 'Trilocale', 'Quadrilocale', 'Casa c/ Giardino'],
+                        datasets: [{
+                            label: 'ADR Medio Annuo (€ / notte)',
+                            data: [124, 151, 210, 316, 253],
+                            backgroundColor: ['#6b7280', '#38bdf8', '#0284c7', '#0369a1', '#0ea5e9'],
+                            borderRadius: 6,
+                            barPercentage: 0.55
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            y: { beginAtZero: true, title: { display: true, text: 'Euro / Notte (€)', font: { size: 11 } } }
+                        }
+                    }
+                });
+
+                occupancyChart = new Chart(occCtx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Monolocale', 'Bilocale', 'Trilocale', 'Quadrilocale', 'Casa c/ Giardino'],
+                        datasets: [
+                            {
+                                label: 'Annunci Attivi Pro (%)',
+                                data: [70, 72, 72, 70, 72],
+                                backgroundColor: '#0284c7',
+                                borderRadius: 5
+                            },
+                            {
+                                label: 'Stima Prudenziale (%)',
+                                data: [60, 61, 62, 58, 60],
+                                backgroundColor: '#9ca3af',
+                                borderRadius: 5
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
+                        scales: {
+                            y: { beginAtZero: true, max: 100, title: { display: true, text: 'Occupazione (%)', font: { size: 11 } } }
+                        }
+                    }
+                });
+            } else {
+                const m = propertyMetrics[selected];
+                detailBox.innerHTML = m.desc;
+
+                adrChart = new Chart(adrCtx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Bassa Stagione', 'Benchmark Medio', 'Alta Stagione'],
+                        datasets: [{
+                            label: m.label + ' — ADR (€ / notte)',
+                            data: [m.adrLow, m.adrAvg, m.adrHigh],
+                            backgroundColor: ['#9ca3af', '#0284c7', '#0369a1'],
+                            borderRadius: 6,
+                            barPercentage: 0.45
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            y: { beginAtZero: true, max: 450, title: { display: true, text: 'Euro / Notte (€)', font: { size: 11 } } }
+                        }
+                    }
+                });
+
+                occupancyChart = new Chart(occCtx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Annunci Attivi Pro', 'Stima Prudenziale Mercato'],
+                        datasets: [{
+                            label: m.label + ' — Occupazione (%)',
+                            data: [m.occPro, m.occPrud],
+                            backgroundColor: ['#0284c7', '#9ca3af'],
+                            borderRadius: 6,
+                            barPercentage: 0.4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            y: { beginAtZero: true, max: 100, title: { display: true, text: 'Occupazione (%)', font: { size: 11 } } }
+                        }
+                    }
+                });
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderSeasonalityChart();
+        });
+    </script>
+</body>
+</html>
